@@ -1,18 +1,26 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { PixelLayer } from '../lib/pixelArt';
+import type { AppTheme } from '../lib/theme';
+import { ScrubNumberInput } from './ScrubNumberInput';
+import { Tooltip } from './Tooltip';
 
-const ROW_HEIGHT = 58;
+const ROW_HEIGHT = 54;
 
 interface LayerRowProps {
   index: number;
   layer: PixelLayer;
   selected: boolean;
+  theme: AppTheme;
   total: number;
   onDelete?: () => void;
+  onDuplicate: () => void;
+  onChangeOpacity: (nextOpacity: number) => void;
   onMove: (fromIndex: number, toIndex: number) => void;
   onSelect: () => void;
+  onToggleLocked: () => void;
   onToggleVisible: () => void;
 }
 
@@ -20,10 +28,14 @@ export function LayerRow({
   index,
   layer,
   selected,
+  theme,
   total,
   onDelete,
+  onDuplicate,
+  onChangeOpacity,
   onMove,
   onSelect,
+  onToggleLocked,
   onToggleVisible,
 }: LayerRowProps) {
   const [dragOffset, setDragOffset] = useState(0);
@@ -71,7 +83,15 @@ export function LayerRow({
     <View
       style={[
         styles.row,
+        {
+          backgroundColor: theme.panel,
+          borderColor: theme.border,
+        },
         selected && styles.rowSelected,
+        selected && {
+          backgroundColor: theme.gold,
+          borderColor: theme.goldSoft,
+        },
         !layer.visible && styles.rowHidden,
         isDragging && {
           transform: [{ translateY: dragOffset }],
@@ -81,24 +101,119 @@ export function LayerRow({
     >
       <Pressable onPress={onSelect} style={styles.layerButton}>
         <View style={styles.titleWrap}>
-          <Text style={styles.layerName}>{layer.name}</Text>
-          <Text style={styles.layerMeta}>{layer.visible ? 'Visible' : 'Hidden'}</Text>
+          <View style={styles.layerLabelRow}>
+            <MaterialCommunityIcons
+              color={selected ? theme.border : theme.textMuted}
+              name="layers-outline"
+              size={14}
+            />
+            <Text
+              style={[
+                styles.layerName,
+                { color: theme.text },
+                selected && styles.layerNameSelected,
+                selected && { color: theme.border },
+              ]}
+            >
+              {layer.name}
+            </Text>
+          </View>
+          <View style={styles.metaRow}>
+            <Text
+              style={[
+                styles.metaText,
+                { color: selected ? theme.activeMeta : theme.textDim },
+              ]}
+            >
+              {`${layer.opacity}%`}
+            </Text>
+            {layer.locked ? (
+              <MaterialCommunityIcons
+                color={selected ? theme.activeMeta : theme.textDim}
+                name="lock-outline"
+                size={11}
+              />
+            ) : null}
+          </View>
         </View>
       </Pressable>
 
-      <Pressable onPress={onToggleVisible} style={styles.controlButton}>
-        <Text style={styles.controlLabel}>{layer.visible ? 'Hide' : 'Show'}</Text>
-      </Pressable>
+      <Tooltip label="Layer opacity" theme={theme}>
+        <ScrubNumberInput
+          accessibilityLabel="Layer opacity"
+          compact
+          icon="opacity"
+          max={100}
+          min={0}
+          theme={theme}
+          value={layer.opacity}
+          width={68}
+          onChange={onChangeOpacity}
+        />
+      </Tooltip>
+
+      <Tooltip label={layer.visible ? 'Hide layer' : 'Show layer'} theme={theme}>
+        <Pressable
+          accessibilityLabel={layer.visible ? 'Hide layer' : 'Show layer'}
+          onPress={onToggleVisible}
+          style={[styles.controlButton, { backgroundColor: theme.panelRaised, borderColor: theme.border }]}
+        >
+          <MaterialCommunityIcons
+            color={theme.text}
+            name={layer.visible ? 'eye-outline' : 'eye-off-outline'}
+            size={15}
+          />
+        </Pressable>
+      </Tooltip>
+
+      <Tooltip label={layer.locked ? 'Unlock layer' : 'Lock layer'} theme={theme}>
+        <Pressable
+          accessibilityLabel={layer.locked ? 'Unlock layer' : 'Lock layer'}
+          onPress={onToggleLocked}
+          style={[styles.controlButton, { backgroundColor: theme.panelRaised, borderColor: theme.border }]}
+        >
+          <MaterialCommunityIcons
+            color={theme.text}
+            name={layer.locked ? 'lock-outline' : 'lock-open-variant-outline'}
+            size={15}
+          />
+        </Pressable>
+      </Tooltip>
+
+      <Tooltip label="Duplicate layer" theme={theme}>
+        <Pressable
+          accessibilityLabel="Duplicate layer"
+          onPress={onDuplicate}
+          style={[styles.controlButton, { backgroundColor: theme.panelRaised, borderColor: theme.border }]}
+        >
+          <MaterialCommunityIcons color={theme.text} name="content-duplicate" size={15} />
+        </Pressable>
+      </Tooltip>
 
       {onDelete ? (
-        <Pressable onPress={onDelete} style={[styles.controlButton, styles.deleteButton]}>
-          <Text style={styles.controlLabel}>Del</Text>
-        </Pressable>
+        <Tooltip label="Delete layer" theme={theme}>
+          <Pressable
+            accessibilityLabel="Delete layer"
+            onPress={onDelete}
+            style={[
+              styles.controlButton,
+              styles.deleteButton,
+              { backgroundColor: theme.danger, borderColor: theme.border },
+            ]}
+          >
+            <MaterialCommunityIcons color={theme.text} name="delete-outline" size={15} />
+          </Pressable>
+        </Tooltip>
       ) : null}
 
-      <View {...panResponder.panHandlers} style={styles.dragHandle}>
-        <Text style={styles.dragHandleText}>::</Text>
-      </View>
+      <Tooltip label="Reorder layer" theme={theme}>
+        <View
+          {...panResponder.panHandlers}
+          style={[styles.dragHandle, { backgroundColor: theme.panelInset, borderColor: theme.border }]}
+        >
+          <MaterialCommunityIcons color={theme.textMuted} name="drag-vertical" size={15} />
+        </View>
+      </Tooltip>
     </View>
   );
 }
@@ -108,71 +223,59 @@ const styles = StyleSheet.create({
     minHeight: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: '#111111',
-    backgroundColor: '#fff8eb',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    gap: 6,
+    borderRadius: 4,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
-  rowSelected: {
-    backgroundColor: '#f4d7a0',
-  },
+  rowSelected: {},
   rowHidden: {
-    opacity: 0.72,
+    opacity: 0.58,
   },
   layerButton: {
     flex: 1,
   },
   titleWrap: {
-    gap: 2,
+    gap: 1,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 2,
+  },
+  metaText: {
+    fontFamily: 'monospace',
+    fontSize: 9,
+    fontWeight: '700',
+  },
+  layerLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   layerName: {
-    color: '#111111',
     fontFamily: 'monospace',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
   },
-  layerMeta: {
-    color: '#5b493f',
-    fontFamily: 'monospace',
-    fontSize: 11,
-  },
+  layerNameSelected: {},
   controlButton: {
-    minWidth: 54,
-    alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#111111',
-    backgroundColor: '#ffffff',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  deleteButton: {
-    backgroundColor: '#ffd1c7',
-  },
-  controlLabel: {
-    color: '#111111',
-    fontFamily: 'monospace',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  dragHandle: {
     width: 34,
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: '#111111',
-    backgroundColor: '#efe0c2',
+    borderRadius: 4,
+    borderWidth: 1,
   },
-  dragHandleText: {
-    color: '#111111',
-    fontFamily: 'monospace',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: -1,
+  deleteButton: {},
+  dragHandle: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+    borderWidth: 1,
   },
 });

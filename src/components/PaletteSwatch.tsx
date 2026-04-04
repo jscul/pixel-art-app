@@ -1,22 +1,26 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
+import type { AppTheme } from '../lib/theme';
+import { Tooltip } from './Tooltip';
+
 interface PaletteSwatchProps {
   color: string;
   selected: boolean;
+  theme: AppTheme;
   onPress: () => void;
 }
 
-export function PaletteSwatch({ color, selected, onPress }: PaletteSwatchProps) {
-  const scale = useSharedValue(selected ? 1.08 : 1);
+function PaletteSwatchComponent({ color, selected, theme, onPress }: PaletteSwatchProps) {
+  const scale = useSharedValue(selected ? 1.04 : 1);
 
   useEffect(() => {
-    scale.value = withTiming(selected ? 1.08 : 1, { duration: 170 });
+    scale.value = withTiming(selected ? 1.04 : 1, { duration: 140 });
   }, [scale, selected]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -24,34 +28,32 @@ export function PaletteSwatch({ color, selected, onPress }: PaletteSwatchProps) 
   }));
 
   return (
-    <Animated.View style={animatedStyle}>
-      <Pressable onPress={onPress} style={({ pressed }) => [pressed && styles.pressed]}>
-        <View
-          style={[
-            styles.swatch,
-            { backgroundColor: color },
-            selected && styles.selectedSwatch,
-          ]}
-        />
-      </Pressable>
-    </Animated.View>
+    <Tooltip label={color.toUpperCase()} theme={theme}>
+      <Animated.View style={animatedStyle}>
+        <Pressable onPress={onPress} style={({ pressed }) => [pressed && styles.pressed]}>
+          <View
+            style={[
+              styles.swatch,
+              {
+                backgroundColor: color,
+                borderColor: selected ? theme.goldSoft : theme.border,
+                borderWidth: selected ? 2 : 1,
+              },
+            ]}
+          />
+        </Pressable>
+      </Animated.View>
+    </Tooltip>
   );
 }
 
+export const PaletteSwatch = memo(PaletteSwatchComponent);
+
 const styles = StyleSheet.create({
   swatch: {
-    width: 34,
-    height: 34,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#111111',
-  },
-  selectedSwatch: {
-    shadowColor: '#111111',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    elevation: 3,
+    width: 32,
+    height: 32,
+    borderRadius: 2,
   },
   pressed: {
     transform: [{ translateY: 1 }],

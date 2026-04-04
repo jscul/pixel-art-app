@@ -4,6 +4,7 @@
     "": {
       "name": "pixel-art-app",
       "dependencies": {
+        "@expo/vector-icons": "^15.0.2",
         "@shopify/react-native-skia": "2.4.18",
         "babel-preset-expo": "~55.0.8",
         "expo": "~55.0.8",

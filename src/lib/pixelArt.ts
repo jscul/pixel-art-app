@@ -1,20 +1,35 @@
+import { blendPixelColor } from './color';
+
 export type PixelColor = string | null;
-export type Tool = 'brush' | 'erase' | 'fill' | 'move';
+export type Tool =
+  | 'brush'
+  | 'pencil'
+  | 'erase'
+  | 'line'
+  | 'fill'
+  | 'move'
+  | 'select'
+  | 'lasso'
+  | 'colorSelect';
 export type PixelLayer = {
   id: string;
   name: string;
+  locked: boolean;
+  opacity: number;
   visible: boolean;
   pixels: PixelColor[];
 };
 export type PixelFrame = {
   id: string;
   name: string;
+  durationUnits: number;
   layers: PixelLayer[];
 };
 
 export const DEFAULT_GRID_SIZE = 24;
 export const MAX_HISTORY = 40;
 export const ART_SIZES = [16, 24, 32] as const;
+export const DEFAULT_FRAME_DURATION_UNITS = 1;
 
 export const PIXEL_PALETTE = [
   '#111111',
@@ -62,6 +77,8 @@ export function createPixelLayer(
   name: string,
   size: number,
   options?: {
+    locked?: boolean;
+    opacity?: number;
     pixels?: PixelColor[];
     visible?: boolean;
   },
@@ -69,15 +86,23 @@ export function createPixelLayer(
   return {
     id,
     name,
+    locked: options?.locked ?? false,
+    opacity: Math.max(0, Math.min(100, Math.round(options?.opacity ?? 100))),
     visible: options?.visible ?? true,
     pixels: options?.pixels?.slice() ?? createPixelGrid(size),
   } satisfies PixelLayer;
 }
 
-export function createPixelFrame(id: string, name: string, layers: PixelLayer[]) {
+export function createPixelFrame(
+  id: string,
+  name: string,
+  layers: PixelLayer[],
+  options?: { durationUnits?: number },
+) {
   return {
     id,
     name,
+    durationUnits: Math.max(1, Math.round(options?.durationUnits ?? DEFAULT_FRAME_DURATION_UNITS)),
     layers: layers.map((layer) => ({
       ...layer,
       pixels: layer.pixels.slice(),
@@ -151,7 +176,11 @@ export function mergeFrameLayers(layers: PixelLayer[], size: number) {
       const color = layer.pixels[pixelIndex];
 
       if (color) {
-        mergedPixels[pixelIndex] = color;
+        mergedPixels[pixelIndex] = blendPixelColor(
+          mergedPixels[pixelIndex],
+          color,
+          Math.max(0, Math.min(1, layer.opacity / 100)),
+        );
       }
     }
   }
@@ -290,11 +319,16 @@ export function floodFillPixels(
   startX: number,
   startY: number,
   nextColor: string,
+  canFillCell?: (cell: Cell) => boolean,
 ) {
   const startIndex = startY * size + startX;
   const startColor = pixels[startIndex];
 
   if (startColor === nextColor) {
+    return false;
+  }
+
+  if (canFillCell && !canFillCell({ x: startX, y: startY })) {
     return false;
   }
 
@@ -309,6 +343,10 @@ export function floodFillPixels(
     }
 
     if (current.x < 0 || current.y < 0 || current.x >= size || current.y >= size) {
+      continue;
+    }
+
+    if (canFillCell && !canFillCell(current)) {
       continue;
     }
 

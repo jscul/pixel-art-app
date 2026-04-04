@@ -1,30 +1,33 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { useEffect } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { Pressable, StyleSheet } from 'react-native';
+import { memo, useEffect, type ComponentProps } from 'react';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 
-const TONES = {
-  coral: '#ffd1c7',
-  ink: '#efe0c2',
-  sand: '#fff8eb',
-  teal: '#cbe9e4',
-} as const;
+import type { AppTheme } from '../lib/theme';
+import { Tooltip } from './Tooltip';
+
+type ToolIconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
+type ToolTone = 'coral' | 'ink' | 'sand' | 'teal';
 
 interface ToolChipProps {
+  icon: ToolIconName;
   label: string;
+  shortcut?: string;
   selected: boolean;
-  tone: keyof typeof TONES;
+  theme: AppTheme;
+  tone: ToolTone;
   onPress: () => void;
 }
 
-export function ToolChip({ label, selected, tone, onPress }: ToolChipProps) {
-  const scale = useSharedValue(selected ? 1.03 : 1);
+function ToolChipComponent({ icon, label, shortcut, selected, theme, tone, onPress }: ToolChipProps) {
+  const scale = useSharedValue(selected ? 1.02 : 1);
 
   useEffect(() => {
-    scale.value = withTiming(selected ? 1.03 : 1, { duration: 170 });
+    scale.value = withTiming(selected ? 1.02 : 1, { duration: 140 });
   }, [scale, selected]);
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -32,39 +35,41 @@ export function ToolChip({ label, selected, tone, onPress }: ToolChipProps) {
   }));
 
   return (
-    <Animated.View style={animatedStyle}>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.chip,
-          { backgroundColor: selected ? '#111111' : TONES[tone] },
-          pressed && styles.pressed,
-        ]}
-      >
-        <Text style={[styles.label, selected && styles.activeLabel]}>{label}</Text>
-      </Pressable>
-    </Animated.View>
+    <Tooltip label={label} shortcut={shortcut} theme={theme}>
+      <Animated.View style={animatedStyle}>
+        <Pressable
+          accessibilityLabel={label}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.chip,
+            {
+              backgroundColor: selected ? theme.toolTones[tone] : theme.panelInset,
+              borderColor: theme.border,
+            },
+            pressed && styles.pressed,
+          ]}
+        >
+          <MaterialCommunityIcons
+            color={selected ? theme.border : theme.text}
+            name={icon}
+            size={17}
+          />
+        </Pressable>
+      </Animated.View>
+    </Tooltip>
   );
 }
 
+export const ToolChip = memo(ToolChipComponent);
+
 const styles = StyleSheet.create({
   chip: {
-    minWidth: 88,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 4,
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: '#111111',
-  },
-  label: {
-    color: '#111111',
-    fontFamily: 'monospace',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  activeLabel: {
-    color: '#fff8eb',
+    justifyContent: 'center',
+    borderWidth: 1,
   },
   pressed: {
     transform: [{ translateY: 1 }],
